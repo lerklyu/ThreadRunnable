@@ -2,21 +2,23 @@ package ru.netology;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
+import java.util.concurrent.*;
 
 public class Main {
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
         String[] texts = new String[25];
-
         for (int i = 0; i < texts.length; i++) {
             texts[i] = generateText("aab", 30_000);
         }
-        List<Thread> threads = new ArrayList<>();
         long startTs = System.currentTimeMillis();
+        List<Future<Integer>> results = new ArrayList<>();
+        List<Integer> values = new ArrayList<>();
+        final ExecutorService executorService = Executors.newFixedThreadPool(texts.length);
 
-        for (int ii = 0; ii < texts.length; ii++) {
-            final String text = texts[ii];
-            Runnable logic = () -> {
+        for (final String text : texts) {
+            Callable<Integer> logic = () -> {
                 int maxSize = 0;
                 for (int i = 0; i < text.length(); i++) {
                     for (int j = 0; j < text.length(); j++) {
@@ -36,19 +38,23 @@ public class Main {
                     }
                 }
                 System.out.println(text.substring(0, 100) + " -> " + maxSize);
+                return maxSize;
             };
-            Thread thread = new Thread(logic);
-            threads.add(thread);
-            thread.start();
+            final Future<Integer> future = executorService.submit(logic);
+            results.add(future);
         }
-        for (Thread thread1 : threads) {
-            thread1.join();
-        }
-        long endTs = System.currentTimeMillis(); // end time
 
+        for (Future<Integer> future : results) {
+            values.add(future.get());
+        }
+        executorService.shutdown();
+
+        Optional<Integer> max = values.stream().max(Integer::compareTo);
+        max.ifPresent(System.out::println);
+
+        long endTs = System.currentTimeMillis();
         System.out.println("Time: " + (endTs - startTs) + "ms");
     }
-
 
     public static String generateText(String letters, int length) {
         Random random = new Random();
